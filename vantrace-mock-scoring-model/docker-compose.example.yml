@@ -1,0 +1,7 @@
+# Example: add the mock model to your own docker-compose.yml.
+# Your API can then call http://scoring-model:8001/predict
+services:
+  scoring-model:
+    build: ./vantrace-mock-scoring-model
+    ports:
+      - "8001:8001"

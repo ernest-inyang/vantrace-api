@@ -1,0 +1,55 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://vantrace:vantrace@db:5432/vantrace
+      SCORING_MODEL_URL: http://scoring-model:8001
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      scoring-model:
+        condition: service_started
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vantrace
+      POSTGRES_PASSWORD: vantrace
+      POSTGRES_DB: vantrace
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vantrace"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Shared rate-limit counters for every API copy.
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # The provided mock model, unchanged.
+  scoring-model:
+    build: ./vantrace-mock-scoring-model
+    ports:
+      - "8001:8001"
+
+  # Stands in for a partner's server: prints every webhook and checks its signature.
+  webhook-receiver:
+    build: .
+    command: ["python", "tools/webhook_receiver.py"]
+    ports:
+      - "9000:9000"
+
+volumes:
+  pgdata:
